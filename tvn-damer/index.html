@@ -912,8 +912,14 @@ body.tavle-apen #v2-tilgang, body.tavle-apen #v2-passord, body.tavle-apen #v2-lo
 .dir-ov.pres .dir-side > section.dir-oss { display: grid; gap: 10px; }
 .dir-ov.side-oss .dir-fk, .dir-ov.pres.side-oss .dir-side > section.dir-fk { display: none !important; }
 .dir-ov .dir-side > section.dir-oss[hidden], .dir-ossbar[hidden] { display: none !important; }
-.dir-ossbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 8px; border-radius: 12px; background: var(--accent-soft, var(--sunk)); font-size: 15px; }
-.dir-ossbar span { flex: 1 1 220px; }
+/* Statuslinja ligger oppå banen (øverst, i angriperens frisone), så banen ikke flytter seg når den kommer og går (26.11.2026) */
+.dir-court { position: relative; }
+/* sticky + negativ marg: tar ingen plass, og blir stående øverst på skjermen når du ruller nedover banen */
+.dir-ossbar { position: sticky; z-index: 2; top: max(8px, env(safe-area-inset-top, 0px)); height: 56px; margin: 6px 6px -68px;   /* 6 + 56 + 6 (gap i .dir-court) */ box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--fg); font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.35); pointer-events: none; }
+.dir-ossbar button { pointer-events: auto; flex: none; }
+.dir-ov.fs .dir-ossbar { display: none !important; }
+.dir-ossbar span { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dir-oss .label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .oss-liste { display: grid; gap: 2px; max-height: 340px; overflow: auto; }
 .oss-rad { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
@@ -7054,8 +7060,8 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       + (window.BaneFS ? '<button class="barbtn" data-d="stor" id="dir-storbtn">Fullskjerm</button>' : fsOk() ? '<button class="barbtn" data-d="fs" id="dir-fsbtn"></button>' : '') + '<button class="barbtn" data-d="print">Skriv ut</button><button class="barbtn" data-d="printall">Skriv ut alle</button>'
       + '<button class="barbtn primary-bar" data-d="close">' + (DIR.ro ? 'Lukk' : 'Ferdig') + '</button></div></header>'
       + '<div class="dir-pick" id="dir-pick"><div class="seg" id="dir-pside" role="group" aria-label="Lag"></div><div class="dir-pl" id="dir-pick-pl"></div><div class="seg" id="dir-pview"></div><div class="seg" id="dir-pkind"></div><div class="seg" id="dir-putf"></div><div class="seg" id="dir-psets"></div></div>'
-      + '<div class="dir-ptitle" id="dir-ptitle"></div><div class="dir-ossbar" id="dir-ossbar" role="status" hidden></div>'
-      + '<div class="dir-body"><div class="dir-court">' + COURT_SVG + '</div>'
+      + '<div class="dir-ptitle" id="dir-ptitle"></div>'
+      + '<div class="dir-body"><div class="dir-court"><div class="dir-ossbar" id="dir-ossbar" role="status" hidden></div>' + COURT_SVG + '</div>'
       + '<div class="dir-side">'
       + '<section class="panel dir-oss" id="dir-oss" hidden></section>'
       + '<section class="panel opp dir-spiller"><div class="panel-head"><h2>Spiller</h2></div><div class="dir-pl" id="dir-pl"></div>'
