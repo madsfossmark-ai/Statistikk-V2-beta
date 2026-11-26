@@ -908,6 +908,19 @@ body.tavle-apen #v2-tilgang, body.tavle-apen #v2-passord, body.tavle-apen #v2-lo
 .dir-ark .ark-utfall button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .dir-ark .fare { color: var(--bad, #E8665A); }
 .dir-ov.tegner .dir-court svg { touch-action: none !important; }
+/* Vårt lags slag (26.11.2026) */
+.dir-ov.pres .dir-side > section.dir-oss { display: grid; gap: 10px; }
+.dir-ov.side-oss .dir-fk, .dir-ov.pres.side-oss .dir-side > section.dir-fk { display: none !important; }
+.dir-ov .dir-side > section.dir-oss[hidden], .dir-ossbar[hidden] { display: none !important; }
+.dir-ossbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 8px; border-radius: 12px; background: var(--accent-soft, var(--sunk)); font-size: 15px; }
+.dir-ossbar span { flex: 1 1 220px; }
+.dir-oss .label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.oss-liste { display: grid; gap: 2px; max-height: 340px; overflow: auto; }
+.oss-rad { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.oss-rad[aria-current="true"] { background: var(--sunk); box-shadow: inset 3px 0 0 var(--accent); }
+.oss-navn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oss-navn small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+.oss-merk { font-size: 13px; color: var(--muted); white-space: nowrap; } .oss-merk.ja { color: var(--good, #3DBE78); font-weight: 600; }
 .dir-ov.tegner .dir-court { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 12px; }
 .dir-ov.ro [data-d="undo"], .dir-ov.ro #dir-form, .dir-ov.ro #dir-lastp, .dir-ov.ro .dir-court .code-legend { display: none; }
 /* Kamprapport (01.11.2026): etter-kamp-ark til spillerne, liggende A4. Kamparket med registreringer + nøkkeltall og summer.
@@ -1465,12 +1478,12 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 
   // Hendelse fra appen → rad. Egne spillere slås opp fra legacy-id til uuid.
   function eventTilRad(ev, k) {
-    const type = ev.type, egen = type === 'rec' || type === 'att' || type === 'srv' || type === 'blk';   // blk = egen blokk (blokkpoeng)
+    const type = ev.type, egen = type === 'rec' || type === 'att' || type === 'srv' || type === 'blk' || type === 'adir';   // blk = egen blokk (blokkpoeng), adir = vårt lags slagretning
     const rad = { id: k.id, match_id: k.matchId, context_id: k.ctxId, device_id: k.device, seq: k.seq, set_no: +ev.set || +k.set || 1,
       recorded_at: new Date(ev.t || Date.now()).toISOString(), recorded_by: k.userId, type, code: ev.c == null ? '' : String(ev.c),
       squad_player_id: egen ? (k.spillerUuid(ev.p) || null) : null, opp_jersey: egen ? null : String(ev.p == null ? '?' : ev.p),
       name_at_time: ev.n || null, origin: 'app' };
-    if (type === 'dir') {
+    if (type === 'dir' || type === 'adir') {
       const g = {}; for (const [x, v] of Object.entries(ev)) if (!['id', 't', 'set', 'type', 'p', 'c', 'n', 'pid'].includes(x)) g[x] = v;
       rad.geom = g;
     }
@@ -4435,7 +4448,8 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     }, (e) => { S.error = 'Registreringene kunne ikke lastes (' + e.code + ').'; render(); });
   }
 
-  function allEvents() { const out = []; Object.values(S.logs).forEach((a) => out.push(...a)); out.sort((a, b) => a.t - b.t); return out; }
+  function allEvents() { const out = []; Object.values(S.logs).forEach((a) => out.push(...a.filter((e) => e.type !== 'adir')));   // adir = slagretning for vårt lag, egen visning
+    out.sort((a, b) => a.t - b.t); return out; }
 
   async function saveMatch(id, patch) {
     if (!S.db) return;
@@ -6016,7 +6030,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     addRecAvg(n);
     const oc = outcome(m);
     let h = '<header class="bar det-bar"><button class="link" data-a="back">‹ Kamper</button><div class="title"><span class="display tm" style="flex-wrap:wrap">' + crest(m.home, 'sm') + esc(shortName(m.home)) + ' – ' + esc(shortName(m.away)) + crest(m.away, 'sm') + ' ' + (m.setsHome != null && m.status !== 'kommende' ? m.setsHome + '–' + m.setsAway : '') + (oc ? ' <span class="badge ' + (oc === 'win' ? 'b-win">Seier' : 'b-loss" style="color:#F0A774;box-shadow:inset 0 0 0 1.5px #F0A774">Tap') + '</span>' : '') + (isTest(m) ? ' <span class="badge b-demo">Demo</span>' : '') + '</span><span class="sub">' + esc(fmtDate(m.date)) + ((m.setScores || []).length ? ' · ' + m.setScores.map((s) => s[0] + '–' + s[1]).join(' · ') : '') + '</span></div><span class="spacer"></span>'
-      + (ours ? '<div class="bar-actions">' + (!window.PUBLIC && alleEvs.some((e) => e.type === 'dir') ? '<button class="barbtn" data-a="dir">Slagretning</button>' : '') + '<button class="barbtn" data-a="sheet">Kampark</button>' + (alleEvs.length ? '<button class="barbtn" data-a="rapport">Kamprapport</button>' : '') + (!S.dash && !window.PUBLIC ? '<button class="barbtn" data-a="rett-res">' + (S.retting === m.id ? 'Lukk retting' : 'Rett resultat') + '</button>' : '') + (S.dash ? '' : '<button class="barbtn primary-bar" data-a="edit">Åpne for endring</button>') + '</div>' : '') + (ours && m.custom && !S.dash ? '<button class="barbtn" data-a="delmatch">Slett kamp</button>' : '') + '</header>';
+      + (ours ? '<div class="bar-actions">' + (!window.PUBLIC && (alleEvs.some((e) => e.type === 'dir' || (e.type === 'att' && !S.dash)) || Object.values(S.logs).some((a) => a.some((e) => e.type === 'adir'))) ? '<button class="barbtn" data-a="dir">Slagretning</button>' : '') + '<button class="barbtn" data-a="sheet">Kampark</button>' + (alleEvs.length ? '<button class="barbtn" data-a="rapport">Kamprapport</button>' : '') + (!S.dash && !window.PUBLIC ? '<button class="barbtn" data-a="rett-res">' + (S.retting === m.id ? 'Lukk retting' : 'Rett resultat') + '</button>' : '') + (S.dash ? '' : '<button class="barbtn primary-bar" data-a="edit">Åpne for endring</button>') + '</div>' : '') + (ours && m.custom && !S.dash ? '<button class="barbtn" data-a="delmatch">Slett kamp</button>' : '') + '</header>';
     if (ours && S.retting === m.id && !S.dash && !window.PUBLIC) h += retteForm(m);
     if (!ours && !S.dash) h += othersPanel(m);
     // Lenken til kilden står ved siden av kildevalget (01.11.2026), ikke i toppfeltet
@@ -6068,7 +6082,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       if (SEASON.unsubs[m.id] || m.status === 'kommende') return;
       SEASON.unsubs[m.id] = S.db.collection(PFX + 'matches/' + m.id + '/log').onSnapshot((snap) => {
         const evs = [];
-        snap.docs.forEach((d) => evs.push(...(d.data().events || []))); learnNames(evs, null);
+        snap.docs.forEach((d) => evs.push(...(d.data().events || []).filter((e) => e.type !== 'adir'))); learnNames(evs, null);
         evs.sort((a, b) => a.t - b.t);
         SEASON.logs[m.id] = evs;
         if (S.view === 'season' || S.view === 'table' || S.view === 'players') render();
@@ -6583,13 +6597,99 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     opsAapne(m);
   }
 
-  const DIR = { open: false, el: null, active: null, view: 'lines', who: 'all', set: 'all', kind: 'all', utf: 'all', drawing: null, fs: false };
+  const DIR = { open: false, el: null, active: null, view: 'lines', who: 'all', set: 'all', kind: 'all', utf: 'all', drawing: null, fs: false, side: 'mot', oss: 'se', ossIdx: null, ossSp: null, ossUtf: '2', ossSett: null };
   window.addEventListener('resize', () => { if (DIR.fs) requestAnimationFrame(dirFsOppsett); });
   const NS = 'http://www.w3.org/2000/svg';
   const svgEl = (t, attrs) => { const n = document.createElementNS(NS, t); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 
-  function dirEvents() { return allEvents().filter((e) => e.type === 'dir'); }
+  // ---------- Slagretning for vårt lag (26.11.2026, variant B med A som reserve) ----------
+  // Egen hendelsestype «adir» med vår spiller og angrepets utfall (2/1/0/B). Vises i samme bane og med samme filtre som motstanderen,
+  // med draktnummer i stedet for spiller-id og utfall som K/D/F/B. Fra en gjennomgang av førte angrep har slaget «ref» = angrepets t:p.
+  const ATT_DIR = { 2: 'K', 1: 'D', 0: 'F', B: 'B' }, DIR_ATT = { K: '2', D: '1', F: '0', B: 'B' };
+  const vaarNr = (id) => { const pl = player(id); return pl && pl.nr != null && pl.nr !== '' ? String(pl.nr) : String(id); };
+  const vaarAvNr = (nr) => S.roster.find((x) => String(x.nr) === String(nr));
+  const attRef = (e) => e.t + ':' + e.p;
+  const alleAdir = () => { const out = []; Object.values(S.logs).forEach((a) => out.push(...a.filter((e) => e.type === 'adir'))); return out.sort((a, b) => a.t - b.t); };
+  const dirKanEndre = () => !DIR.ro || (DIR.side === 'oss' && DIR.kan);
+  const ossTegner = () => DIR.side === 'oss' && DIR.kan && DIR.oss !== 'se' && !(DIR.endre && !DIR.endre.tegn);
+  function ossAngrep() { return allEvents().filter((e) => e.type === 'att'); }
+  function ossNeste() {
+    const atts = ossAngrep(), ferdig = new Set(alleAdir().map((e) => e.ref).filter(Boolean));
+    if (DIR.ossIdx != null && DIR.ossIdx < atts.length) return { atts, ferdig, i: DIR.ossIdx };
+    const i = atts.findIndex((a) => !ferdig.has(attRef(a)));
+    return { atts, ferdig, i: i < 0 ? atts.length : i };
+  }
+  function ossStatus() {
+    if (DIR.oss === 'fri') { const pl = vaarAvNr(DIR.ossSp); return pl ? 'Tegner for #' + esc(pl.nr) + ' ' + esc(String(pl.name || '').split(' ')[0]) + ' · ' + esc(DRES[ATT_DIR[DIR.ossUtf]] || '') + ' · sett ' + esc(DIR.ossSett) + '. Dra fra treffpunkt til landing.' : 'Velg spiller først.'; }
+    const { atts, i } = ossNeste(), a = atts[i];
+    if (!atts.length) return 'Ingen angrep er ført i kampen. Bruk «Fri tegning».';
+    if (!a) return 'Alle ' + atts.length + ' angrep er gått gjennom.';
+    const pl = player(a.p) || {};
+    return 'Angrep ' + (i + 1) + ' av ' + atts.length + ': <b>#' + esc(pl.nr || '?') + ' ' + esc(String(pl.name || a.n || '').split(' ')[0]) + '</b> · ' + esc(DRES[ATT_DIR[a.c]] || '') + ' · sett ' + esc(a.set) + '. Tegn slaget.';
+  }
+  async function dirLagre(ev) {
+    const m = cur(); if (!m || !S.db || !DIR.kan) return;
+    const key = deviceId + '-s' + ev.set, til = (S.logs[key] || []).concat([ev]);
+    S.logs[key] = til; render(); dirUpdate();
+    try { await S.db.doc(PFX + 'matches/' + m.id + '/log/' + key).set({ device: deviceId, set: Number(ev.set), events: til }); }
+    catch (e) { S.error = 'Slaget ble ikke lagret (' + e.code + ').'; render(); }
+  }
+  function ossTegnet(c) {
+    const m = cur(); if (!m) return;
+    if (DIR.oss === 'fri') {
+      const pl = vaarAvNr(DIR.ossSp); if (!pl) { S.error = 'Velg spiller før du tegner.'; render(); return; }
+      dirLagre(Object.assign({ t: Date.now(), set: Number(DIR.ossSett) || 1, type: 'adir', p: pl.id, c: DIR.ossUtf, n: pl.name }, c));
+      return;
+    }
+    const { atts, i } = ossNeste(), a = atts[i]; if (!a) return;
+    DIR.ossIdx = null;
+    // Neste angrep uten retning etter dette (ikke tilbake til et som er hoppet over)
+    const ferdig = new Set(alleAdir().map((e) => e.ref).filter(Boolean)); ferdig.add(attRef(a));
+    const j = atts.findIndex((x, k) => k > i && !ferdig.has(attRef(x))); DIR.ossIdx = j < 0 ? atts.length : j;
+    dirLagre(Object.assign({ t: Date.now(), set: a.set, type: 'adir', p: a.p, c: a.c, ref: attRef(a), n: (player(a.p) || {}).name || a.n }, c));
+  }
+  function ossPanel(m) {
+    const q = (x) => DIR.el.querySelector(x), sec = q('#dir-oss'), bar = q('#dir-ossbar');
+    const vis = DIR.side === 'oss';
+    sec.hidden = !vis; bar.hidden = !(vis && DIR.kan && DIR.oss !== 'se');
+    if (!vis) return;
+    const seg = DIR.kan ? '<div class="seg" role="group" aria-label="Tegning">' + [['se', 'Se og endre'], ['gjennom', 'Gå gjennom angrepene'], ['fri', 'Fri tegning']].map(([v, l]) => '<button data-d="oss" data-v="' + v + '" aria-pressed="' + (DIR.oss === v) + '">' + l + '</button>').join('') + '</div>' : '';
+    let h = '<div class="panel-head"><h2>' + esc(shortName(usName(m))) + ' sine slag</h2></div>' + seg;
+    if (!DIR.kan) h += '<p class="muted" style="margin:0">Slagene er tegnet av trenerne etter kampen.</p>';
+    else if (DIR.oss === 'gjennom') {
+      const { atts, ferdig, i } = ossNeste();
+      h += '<div class="oss-liste" role="list">' + (atts.length ? atts.map((a, k) => { const pl = player(a.p) || {};
+        return '<button class="oss-rad" data-d="ossi" data-v="' + k + '" aria-current="' + (k === i) + '"><span class="dir-dot" style="background:' + dirColor(String(pl.nr || a.p)) + '"></span><span class="oss-navn">#' + esc(pl.nr || '?') + ' ' + esc(String(pl.name || a.n || '').split(' ')[0]) + '<small>Sett ' + esc(a.set) + ' · ' + esc(DRES[ATT_DIR[a.c]] || '') + '</small></span><span class="oss-merk' + (ferdig.has(attRef(a)) ? ' ja">Tegnet' : '">–') + '</span></button>'; }).join('') : '<div class="empty">Ingen angrep er ført i kampen.</div>') + '</div>'
+        + '<div class="ark-rad"><button class="barbtn" data-d="osshopp"' + (atts[i] ? '' : ' disabled') + '>Hopp over</button></div>';
+    } else if (DIR.oss === 'fri') {
+      const sp = S.roster.filter((x) => !x.archived && x.nr != null && x.nr !== '').sort((a, b) => Number(a.nr) - Number(b.nr));
+      const sets = [...new Set(ossAngrep().map((e) => e.set).concat(alleAdir().map((e) => e.set)).concat([(m.current && m.current.set) || 1]))].sort((a, b) => a - b);
+      if (DIR.ossSett == null || !sets.map(String).includes(String(DIR.ossSett))) DIR.ossSett = sets[0];
+      h += '<div class="label">Spiller</div><div class="dir-pl">' + sp.map((x) => '<button data-d="osssp" data-v="' + esc(x.nr) + '" aria-pressed="' + (String(x.nr) === String(DIR.ossSp)) + '"><span class="dir-dot" style="background:' + dirColor(String(x.nr)) + '"></span>' + esc(x.nr) + ' ' + esc(String(x.name || '').split(' ')[0]) + '</button>').join('') + '</div>'
+        + '<div class="label">Utfall</div><div class="seg">' + [['2', 'Kill'], ['1', 'I spill'], ['0', 'Feil'], ['B', 'Blokkert']].map(([v, l]) => '<button data-d="ossutf" data-v="' + v + '" aria-pressed="' + (DIR.ossUtf === v) + '">' + l + '</button>').join('') + '</div>'
+        + '<div class="label">Sett</div><div class="seg">' + sets.map((x) => '<button data-d="osssett" data-v="' + x + '" aria-pressed="' + (String(DIR.ossSett) === String(x)) + '">Sett ' + x + '</button>').join('') + '</div>'
+        + '<p class="muted" style="margin:0">Fri tegning henger ikke sammen med angrepene i statistikken. Bruk den for kamper uten egen føring.</p>';
+    } else h += '<p class="muted" style="margin:0">Trykk på et slag for å tegne det på nytt eller slette det. Velg «Gå gjennom angrepene» for å tegne retning på de førte angrepene, ett om gangen.</p>';
+    sec.innerHTML = h;
+    bar.innerHTML = '<span>' + ossStatus() + '</span>' + (DIR.oss === 'gjennom' && ossNeste().atts[ossNeste().i] ? '<button class="barbtn" data-d="osshopp">Hopp over</button>' : '');
+  }
+  function dirMerk(svg) {
+    if (!svg) return;
+    const a = svg.querySelector('[data-merk="a"]'), b = svg.querySelector('[data-merk="b"]');
+    if (a) a.textContent = DIR.side === 'oss' ? 'VÅR SIDE' : 'MOTSTANDERS SIDE';
+    if (b) b.textContent = DIR.side === 'oss' ? 'MOTSTANDERS BANE' : 'VÅR BANE';
+  }
+
+  function dirEvents() {
+    if (DIR.side !== 'oss') return allEvents().filter((e) => e.type === 'dir');
+    return alleAdir().map((e) => Object.assign({}, e, { p: vaarNr(e.p), c: ATT_DIR[e.c] || e.c, src: e }));
+  }
   function dirNums(m) {
+    if (DIR.side === 'oss') {
+      const set = new Set(); ossAngrep().concat(alleAdir()).forEach((e) => set.add(vaarNr(e.p)));
+      if (DIR.oss === 'fri' && DIR.ossSp) set.add(String(DIR.ossSp));
+      return [...set].sort((a, b) => Number(a) - Number(b));
+    }
     const set = new Set((m.oppNumbers || []).map(String).concat((m.dirNumbers || []).map(String), oppRoster(m).map((x) => String(x.nr))));
     dirEvents().forEach((e) => set.add(String(e.p)));
     return [...set].sort((a, b) => Number(a) - Number(b));
@@ -6664,14 +6764,14 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     + '<rect x="0" y="0" width="900" height="1200" fill="var(--court-free)"></rect>'
     + '<rect x="0" y="0" width="900" height="210" fill="var(--court-opp)" opacity=".6"></rect>'
     + '<line x1="0" y1="110" x2="900" y2="110" stroke="var(--court-line)" stroke-width="4" stroke-dasharray="14 12" opacity=".8"></line>'
-    + '<text x="12" y="98" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="22" fill="var(--court-line)">MOTSTANDERS SIDE</text>'
+    + '<text x="12" y="98" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="22" fill="var(--court-line)" data-merk="a">MOTSTANDERS SIDE</text>'
     + '<rect x="0" y="210" width="900" height="900" fill="var(--court-floor)"></rect>'
     + '<g id="dir-zones"></g>'
     + '<rect x="2" y="210" width="896" height="898" fill="none" stroke="var(--court-line)" stroke-width="5"></rect>'
     + '<line x1="0" y1="510" x2="900" y2="510" stroke="var(--court-line)" stroke-width="5"></line>'
     + '<line x1="0" y1="210" x2="900" y2="210" stroke="var(--court-net)" stroke-width="9"></line>'
     + '<line x1="3" y1="160" x2="3" y2="260" stroke="#D33A2C" stroke-width="6"></line><line x1="897" y1="160" x2="897" y2="260" stroke="#D33A2C" stroke-width="6"></line>'
-    + '<text x="12" y="1098" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="22" fill="var(--court-net)" opacity=".55">VÅR BANE</text>'
+    + '<text x="12" y="1098" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="22" fill="var(--court-net)" opacity=".55" data-merk="b">VÅR BANE</text>'
     + '<g id="dir-layer"></g><path id="dir-live" fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 
   // ---------- Tilpass: dra en boks i håndtaket og slipp på en annen (07.11.2026) ----------
@@ -6885,7 +6985,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     return best;
   }
   function dirVelg(e) {
-    if (DIR.ro) return;
+    if (!dirKanEndre()) return;
     DIR.endre = e ? { ev: e, tegn: false, slett: false, melding: '' } : null;
     if (DIR.el) DIR.el.classList.remove('tegner');
     dirUpdate();
@@ -6894,12 +6994,13 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   function dirArk() {
     const a = DIR.el && DIR.el.querySelector('#dir-ark'); if (!a) return;
     const E = DIR.endre;
-    DIR.el.classList.toggle('tegner', !!(E && E.tegn));
+    DIR.el.classList.toggle('tegner', !!(E && E.tegn) || ossTegner());
     a.classList.toggle('topp', !!(E && E.tegn));
     const linje = DIR.fs && DIR.el.querySelector('#dir-fslinje');   // i fullskjerm står arket over valglinja nederst
     a.style.bottom = linje && !(E && E.tegn) ? 'calc(' + (linje.offsetHeight + 8) + 'px + env(safe-area-inset-bottom, 0px))' : '';
     if (!E) { a.hidden = true; a.innerHTML = ''; return; }
-    const e = E.ev, nm = ((oppP(cur(), e.p) || {}).name || '').split(' ')[0];
+    const e = E.ev, nm = (DIR.side === 'oss' ? ((vaarAvNr(e.p) || {}).name || '') : ((oppP(cur(), e.p) || {}).name || '')).split(' ')[0];
+    const lenket = !!(e.src && e.src.ref);   // vårt slag fra gjennomgangen: utfallet følger angrepet i føringen
     a.hidden = false;
     if (E.tegn) { a.innerHTML = '<div class="ark-hode"><span class="dir-dot" style="background:' + dirColor(e.p) + '"></span><b>Tegn nytt slag for #' + esc(e.p) + '</b></div><div class="ark-meta">Dra fra treffpunkt til landing. Slipp for å lagre. Krøll blir dip.</div><div class="ark-rad"><button class="barbtn" type="button" data-d="endre" data-v="avbryt">Avbryt</button></div>'; return; }
     a.innerHTML = '<div class="ark-hode"><span class="dir-dot" style="background:' + dirColor(e.p) + '"></span><b>#' + esc(e.p) + (nm ? ' ' + esc(nm) : '') + ' · ' + esc(e.c ? DRES[e.c] : 'uten utfall') + '</b></div>'
@@ -6907,8 +7008,9 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       + '<div class="ark-rad"><button class="primary" type="button" data-d="endre" data-v="tegn">Tegn nytt slag</button>'
       + '<button class="barbtn fare" type="button" data-d="endre" data-v="slett">' + (E.slett ? 'Trykk igjen for å slette' : 'Slett slaget') + '</button>'
       + '<button class="barbtn" type="button" data-d="endre" data-v="lukk">Lukk</button></div>'
-      + '<div class="ark-meta">Endre utfall (stillingen endres ikke)</div><div class="ark-utfall" role="group" aria-label="Utfall">'
-      + ['K', 'D', 'F', 'B'].map((k) => '<button type="button" data-d="endre" data-v="utfall" data-k="' + k + '" aria-pressed="' + (e.c === k) + '">' + ({ K: 'Kill', D: 'I spill', F: 'Feil', B: 'Blokk' })[k] + '</button>').join('') + '</div>';
+      + (lenket ? '<div class="ark-meta">Utfallet følger angrepet i føringen. Rett det der om det er feil.</div>'
+      : '<div class="ark-meta">Endre utfall (stillingen endres ikke)</div><div class="ark-utfall" role="group" aria-label="Utfall">'
+      + ['K', 'D', 'F', 'B'].map((k) => '<button type="button" data-d="endre" data-v="utfall" data-k="' + k + '" aria-pressed="' + (e.c === k) + '">' + ({ K: 'Kill', D: 'I spill', F: 'Feil', B: DIR.side === 'oss' ? 'Blokkert' : 'Blokk' })[k] + '</button>').join('') + '</div>');
   }
   function dirEndreKlikk(b) {
     const E = DIR.endre; if (!E) return;
@@ -6920,7 +7022,8 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     if (v === 'utfall' && b.dataset.k !== E.ev.c) dirErstatt(E.ev, { c: b.dataset.k }, 'Utfallet er endret.');
   }
   async function dirErstatt(ev, endring, melding) {
-    const m = cur(); if (!m || !S.db || DIR.ro) return;
+    const m = cur(); if (!m || !S.db || !dirKanEndre()) return;
+    if (ev.src) { if (endring && endring.c) endring = Object.assign({}, endring, { c: DIR_ATT[endring.c] || endring.c }); ev = ev.src; }   // vårt lag: tilbake til den lagrede hendelsen
     const key = Object.keys(S.logs).find((k) => (S.logs[k] || []).includes(ev)); if (!key) { dirVelg(null); return; }
     const egen = deviceId + '-s' + ev.set, ny = endring ? Object.assign({}, ev, endring, { t: ev.t + 1 }) : null;
     if (ny) delete ny.id;   // nytt slag får ny id; det gamle angres
@@ -6939,6 +7042,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const m = cur(); if (!m) return;
     // Slagretning er bare visning (07.11.2026): angrep registreres i panelet «… angrep» i registreringen. Spillerknappene er filter, med Hele laget først.
     opts = opts || {}; DIR.ro = !!opts.ro; DIR.pres = true;
+    DIR.kan = !S.dash && !window.PUBLIC && !!S.db;   // trenertilgang kan tegne vårt lags slag, også etter kamp
     if (DIR.ro) { DIR.who = 'all'; DIR.set = 'all'; }
     const nums = dirNums(m);
     if (!DIR.active || !nums.includes(DIR.active)) DIR.active = nums[0] || null;
@@ -6949,10 +7053,11 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       + '<div class="bar-actions">'
       + (window.BaneFS ? '<button class="barbtn" data-d="stor" id="dir-storbtn">Fullskjerm</button>' : fsOk() ? '<button class="barbtn" data-d="fs" id="dir-fsbtn"></button>' : '') + '<button class="barbtn" data-d="print">Skriv ut</button><button class="barbtn" data-d="printall">Skriv ut alle</button>'
       + '<button class="barbtn primary-bar" data-d="close">' + (DIR.ro ? 'Lukk' : 'Ferdig') + '</button></div></header>'
-      + '<div class="dir-pick" id="dir-pick"><div class="dir-pl" id="dir-pick-pl"></div><div class="seg" id="dir-pview"></div><div class="seg" id="dir-pkind"></div><div class="seg" id="dir-putf"></div><div class="seg" id="dir-psets"></div></div>'
-      + '<div class="dir-ptitle" id="dir-ptitle"></div>'
+      + '<div class="dir-pick" id="dir-pick"><div class="seg" id="dir-pside" role="group" aria-label="Lag"></div><div class="dir-pl" id="dir-pick-pl"></div><div class="seg" id="dir-pview"></div><div class="seg" id="dir-pkind"></div><div class="seg" id="dir-putf"></div><div class="seg" id="dir-psets"></div></div>'
+      + '<div class="dir-ptitle" id="dir-ptitle"></div><div class="dir-ossbar" id="dir-ossbar" role="status" hidden></div>'
       + '<div class="dir-body"><div class="dir-court">' + COURT_SVG + '</div>'
       + '<div class="dir-side">'
+      + '<section class="panel dir-oss" id="dir-oss" hidden></section>'
       + '<section class="panel opp dir-spiller"><div class="panel-head"><h2>Spiller</h2></div><div class="dir-pl" id="dir-pl"></div>'
       + '<form class="addopp" id="dir-form"><label for="dir-nr" class="label" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Draktnummer</label><input id="dir-nr" type="text" inputmode="numeric" placeholder="Nr" maxlength="3"><button type="submit">+ Nummer</button></form></section>'
       + '<section class="panel" id="dir-lastp"><div class="panel-head"><h2>Siste slag</h2></div><div class="status" id="dir-last"></div><div class="dir-res" id="dir-res">'
@@ -6971,9 +7076,11 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const svg = el.querySelector('#dir-svg'), live = el.querySelector('#dir-live');
     // Bane C for alle lag (02.11.2026): lagfarge-frisone og logo også utenom fullskjerm
     DIR.fs = false; DIR.bfs = window.BaneFS ? BaneFS.monter(svg, { lag: OUR, logo: (S.logos || {})[OUR] }) : null; if (DIR.bfs) DIR.bfs.tilpass(BaneFS.VANLIG_D);
+    dirMerk(svg);
     const pt = (ev) => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const r = p.matrixTransform(svg.getScreenCTM().inverse()); return [Math.round(r.x), Math.round(r.y)]; };
     svg.addEventListener('pointerdown', (ev) => {
-      if (DIR.ro) return;
+      if (!dirKanEndre()) return;
+      if (ossTegner()) { ev.preventDefault(); try { svg.setPointerCapture(ev.pointerId); } catch (e) {} DIR.drawing = [pt(ev)]; DIR.ossTrekk = true; live.setAttribute('stroke', DIR.oss === 'fri' ? dirColor(String(DIR.ossSp)) : '#FFFFFF'); live.setAttribute('d', ''); return; }
       if (DIR.endre && DIR.endre.tegn) { ev.preventDefault(); try { svg.setPointerCapture(ev.pointerId); } catch (e) {} DIR.drawing = [pt(ev)]; live.setAttribute('stroke', dirColor(DIR.endre.ev.p)); live.setAttribute('d', ''); return; }
       if (DIR.pres) { DIR.trykk = { x: ev.clientX, y: ev.clientY }; return; }   // kort trykk velger et slag; dra ruller siden som før
       if (!DIR.active) { S.error = 'Legg til draktnummer og velg spiller før du tegner.'; render(); return; }
@@ -6989,6 +7096,14 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       if (!DIR.drawing && DIR.trykk) {
         const kort = ev && Math.hypot(ev.clientX - DIR.trykk.x, ev.clientY - DIR.trykk.y) < 12; DIR.trykk = null;
         if (kort && DIR.view === 'lines') dirVelg(dirNaermest(pt(ev)));
+        return;
+      }
+      if (DIR.ossTrekk) {
+        const p = DIR.drawing; DIR.drawing = null; DIR.ossTrekk = false; live.setAttribute('d', '');
+        if (!p || p.length < 2) return;
+        let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+        if (L < 30) return;
+        ossTegnet(dirClassify(p));
         return;
       }
       if (DIR.endre && DIR.endre.tegn) {
@@ -7007,7 +7122,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       logEvent('dir', DIR.active, '', c);
     };
     svg.addEventListener('pointerup', finish);
-    svg.addEventListener('pointercancel', () => { DIR.drawing = null; DIR.trykk = null; live.setAttribute('d', ''); });
+    svg.addEventListener('pointercancel', () => { DIR.drawing = null; DIR.trykk = null; DIR.ossTrekk = false; live.setAttribute('d', ''); });
     document.addEventListener('keydown', dirKey);
     if (window.ForsvarKamp) try { window.ForsvarKamp.apne({ el, svg, matchId: m.id, pfx: PFX, our: usName(m), opp: m.home === usName(m) ? m.away : m.home, ro: DIR.ro, tegner: () => !!DIR.drawing,
       oppstilling: () => { const O = window.Oppstilling, c = cur(); return O && c ? O.aktuelt(O.settFor(c, (c.current && c.current.set) || 1)) : null; }, spillere: () => (cur() ? teamRoster(cur()) : []) }); } catch (e) { console.error('Forsvarsplan', e); }
@@ -7051,7 +7166,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   function dirFsTegn(m, nums, sets, le) {
     const q = (x) => DIR.el.querySelector(x), reg = !DIR.ro && !DIR.pres, fr = q('#dir-fsreg');
     // Spillere og utfall (bare når det registreres)
-    if (!reg) fr.innerHTML = '';
+    if (!reg) fr.innerHTML = ossTegner() ? '<div class="fs-status dir-fsoss">' + ossStatus() + '</div>' : '';
     else if (!(document.activeElement && document.activeElement.id === 'dir-fsnr')) {
       const pl = '<div class="dir-pl" role="group" aria-label="Spiller">' + nums.map((n) => '<button data-d="pl" data-v="' + esc(n) + '" aria-pressed="' + (n === DIR.active) + '"><span class="dir-dot" style="background:' + dirColor(n) + '"></span>' + esc(n) + '</button>').join('')
         + '<button class="fs-ny" data-d="fsnr" aria-expanded="' + !!DIR.fsNr + '">+ Nr</button></div>'
@@ -7069,17 +7184,19 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       { key: 'set', navn: 'Sett', verdi: String(DIR.set), standard: 'all', valg: sett },
       { key: 'kind', navn: 'Type', verdi: DIR.kind, standard: 'all', valg: [['all', 'Slag og dip'], ['hit', 'Bare slag'], ['dip', 'Bare dip']] },
       { key: 'utf', navn: 'Utfall', verdi: DIR.utf, standard: 'all', valg: DUTF },
+      { key: 'side', navn: 'Lag', verdi: DIR.side, standard: 'mot', valg: [['mot', shortName(m.home === usName(m) ? m.away : m.home)], ['oss', shortName(usName(m))]] },
     ];
     const ekstra = '<span class="bfs-seg" role="group" aria-label="Visning"><button data-d="view" data-v="lines" aria-pressed="' + (DIR.view === 'lines') + '">Piler</button><button data-d="view" data-v="heat" aria-pressed="' + (DIR.view === 'heat') + '">Soner</button></span>'
       ;
     BaneFS.linje(q('#dir-fslinje'), brikker, ekstra, (key, v) => {
       if (key === 'spiller') { if (v === '*') DIR.who = 'all'; else { DIR.who = 'active'; DIR.active = v; } }
+      else if (key === 'side') { if (DIR.side !== v) { DIR.side = v; DIR.who = 'all'; DIR.active = null; DIR.endre = null; DIR.ossIdx = null; } }
       else DIR[key] = v;
       dirUpdate();
     });
     dirFsOppsett();
   }
-  function dirClose() { if (window.ForsvarKamp) try { window.ForsvarKamp.lukk(); } catch (e) { console.error('Forsvarsplan', e); } DIR.open = false; DIR.drawing = null; DIR.endre = null; DIR.trykk = null; if (DIR.fs && window.BaneFS) BaneFS.nettleser(false); DIR.fs = false; DIR.fsNr = false; DIR.bfs = null; if (DIR.el) DIR.el.remove(); DIR.el = null; document.removeEventListener('keydown', dirKey); }
+  function dirClose() { if (window.ForsvarKamp) try { window.ForsvarKamp.lukk(); } catch (e) { console.error('Forsvarsplan', e); } DIR.open = false; DIR.drawing = null; DIR.endre = null; DIR.trykk = null; DIR.side = 'mot'; DIR.oss = 'se'; DIR.ossIdx = null; DIR.ossTrekk = false; if (DIR.fs && window.BaneFS) BaneFS.nettleser(false); DIR.fs = false; DIR.fsNr = false; DIR.bfs = null; if (DIR.el) DIR.el.remove(); DIR.el = null; document.removeEventListener('keydown', dirKey); }
   function dirSync() {
     if (!DIR.open) return;
     if (!cur() || (S.view !== 'live' && !(DIR.ro && S.view === 'detail'))) { dirClose(); return; }
@@ -7090,6 +7207,13 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const a = b.dataset.d;
     if (a === 'close') dirClose();
     else if (a === 'endre') dirEndreKlikk(b);
+    else if (a === 'side') { if (DIR.side !== b.dataset.v) { DIR.side = b.dataset.v; DIR.who = 'all'; DIR.active = null; DIR.endre = null; DIR.ossIdx = null; } dirUpdate(); }
+    else if (a === 'oss') { DIR.oss = b.dataset.v; DIR.endre = null; DIR.ossIdx = null; if (DIR.oss === 'fri' && !DIR.ossSp) { const f = S.roster.find((x) => !x.archived && x.nr); DIR.ossSp = f ? String(f.nr) : null; } dirUpdate(); }
+    else if (a === 'ossi') { DIR.ossIdx = Number(b.dataset.v); dirUpdate(); }
+    else if (a === 'osshopp') { const { atts, i } = ossNeste(); DIR.ossIdx = Math.min(i + 1, atts.length); dirUpdate(); }
+    else if (a === 'osssp') { DIR.ossSp = b.dataset.v; dirUpdate(); }
+    else if (a === 'ossutf') { DIR.ossUtf = b.dataset.v; dirUpdate(); }
+    else if (a === 'osssett') { DIR.ossSett = Number(b.dataset.v); dirUpdate(); }
     else if (a === 'undo') undo();
     else if (a === 'pl') { DIR.active = b.dataset.v; dirUpdate(); }
     else if (a === 'res') { const last = dirOwnLast(); if (!last) return; dirPatchLast({ c: last.ev.c === b.dataset.v ? '' : b.dataset.v }); }
@@ -7119,7 +7243,8 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       who.forEach(([v, label], i) => {
         const vis = evs.filter((e) => (v === '*' || String(e.p) === v) && (DIR.kind === 'all' || (DIR.kind === 'dip') === (e.k === 'dip')) && dirUtfOk(e));
         const pg = document.createElement('section'); pg.className = 'dir-page';
-        pg.innerHTML = '<div class="dir-ptitle">' + dirTitle(m, label) + '</div>' + COURT_SVG.replace(/ id="dir-/g, ' data-x="') + '<div class="tbl-wrap"><table class="tbl">' + dirTable(evs, nums, v === '*' ? null : v) + '</table></div>';
+        pg.innerHTML = '<div class="dir-ptitle">' + dirTitle(m, label) + '</div>' + COURT_SVG.replace(/ id="dir-/g, ' data-x="') + '<div class="tbl-wrap"><table class="tbl">' + dirTable(evs, nums, v === '*' ? null : v, dirTabOpt()) + '</table></div>';
+        dirMerk(pg.querySelector('svg'));
         const pick = (x) => pg.querySelector('[data-x="' + x + '"]');
         if (window.BaneFS) BaneFS.monter(pg.querySelector('svg'), { lag: OUR, logo: (S.logos || {})[OUR] }).tilpass(BaneFS.VANLIG_D);
         dirDraw({ defs: pick('defs'), layer: pick('layer'), zones: pick('zones') }, vis, nums, -1, 'p' + i + '-');
@@ -7139,10 +7264,11 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   function dirTitle(m, label) {
     const oppName = m.home === usName(m) ? m.away : m.home;
     const bits = [DIR.set === 'all' ? 'Hele kampen' : 'Sett ' + DIR.set, DIR.view === 'heat' ? 'Soner' : 'Piler', { all: 'Slag og dip', hit: 'Bare slag', dip: 'Bare dip' }[DIR.kind]].concat(DIR.utf === 'all' ? [] : [(DUTF.find((x) => x[0] === DIR.utf) || [])[1]]);
-    return 'Slagretning ' + esc(shortName(oppName)) + ' · ' + esc(label) + '<small>' + esc(shortName(m.home)) + ' – ' + esc(shortName(m.away)) + (m.date ? ' · ' + esc(String(m.date).slice(0, 10)) : '') + ' · ' + bits.join(' · ') + '</small>';
+    return 'Slagretning ' + esc(shortName(DIR.side === 'oss' ? usName(m) : oppName)) + ' · ' + esc(label) + '<small>' + esc(shortName(m.home)) + ' – ' + esc(shortName(m.away)) + (m.date ? ' · ' + esc(String(m.date).slice(0, 10)) : '') + ' · ' + bits.join(' · ') + '</small>';
   }
   // Snitt 0–2 for motstanderens angrep, som vårt: kill 2, i spill 1, feil og blokkert 0
   const dirSnitt = (L) => L.length ? (2 * L.filter((e) => e.c === 'K').length + L.filter((e) => e.c === 'D').length) / L.length : null;
+  const dirTabOpt = () => DIR.side === 'oss' ? { navn: (n) => spNavn(n, (vaarAvNr(n) || {}).name || '') } : undefined;
   function dirTable(evs, nums, only, opt) {
     opt = opt || {};
     let h = '<thead><tr><th>Spiller</th><th>Ant.</th><th>Snitt</th><th>Poeng</th><th>Feil</th><th title="Vi blokket angrepet">Blokkert</th><th title="Ballen ble forsvart / i spill">I spill</th><th>Uttelling</th><th title="Diagonal / linje / dip">D/L/Dip</th></tr></thead><tbody>';
@@ -7169,7 +7295,9 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const cs = (m.current && m.current.set) || 1;
     const all = dirEvents();
     const nums = dirNums(m);
-    q('#dir-sub').textContent = oppName + ' · registreres i sett ' + cs + ' · ' + all.length + ' slag i kampen';
+    q('#dir-sub').textContent = DIR.side === 'oss' ? shortName(usName(m)) + ' · ' + all.length + ' slag tegnet' : oppName + ' · registreres i sett ' + cs + ' · ' + all.length + ' slag i kampen';
+    q('#dir-pside').innerHTML = [['mot', shortName(oppName)], ['oss', shortName(usName(m))]].map(([v, l]) => '<button data-d="side" data-v="' + v + '" aria-pressed="' + (DIR.side === v) + '">' + esc(l) + '</button>').join('');
+    dirMerk(q('#dir-svg')); ossPanel(m);
     // Spillere
     q('#dir-pl').innerHTML = nums.length ? nums.map((n) => '<button data-d="pl" data-v="' + esc(n) + '" aria-pressed="' + (n === DIR.active) + '"><span class="dir-dot" style="background:' + dirColor(n) + '"></span>' + esc(n) + '</button>').join('') : '<div class="empty">Legg til draktnummer på angriperne deres.</div>';
     // Visning
@@ -7191,7 +7319,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const vis = visAll.filter((e) => (DIR.kind === 'all' || (DIR.kind === 'dip') === isDip(e)) && dirUtfOk(e));
     const lastT = all.length ? all[all.length - 1].t : -1;
     if (DIR.endre && !all.includes(DIR.endre.ev)) {   // loggen er lest inn på nytt: finn samme slag igjen, ellers er det angret eller byttet ut
-      const v = DIR.endre.ev, igjen = all.find((e) => e.t === v.t && String(e.p) === String(v.p) && String(e.set) === String(v.set) && e.c === v.c && e.x1 === v.x1 && e.y1 === v.y1);
+      const r = (x) => x.src || x, v = r(DIR.endre.ev), igjen = all.find((x) => { const e = r(x); return e.t === v.t && String(e.p) === String(v.p) && String(e.set) === String(v.set) && e.c === v.c && e.x1 === v.x1 && e.y1 === v.y1; });
       if (igjen) DIR.endre.ev = igjen; else DIR.endre = null;
     }
     DIR.vis = vis;
@@ -7208,12 +7336,14 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     q('#dir-ptitle').innerHTML = dirTitle(m, DIR.who === 'all' ? 'Hele laget' : '#' + DIR.active);
     const pb = q('#dir-presbtn'); if (pb) pb.textContent = DIR.pres ? 'Registrer' : 'Visning';
     const fb = q('#dir-fsbtn'); if (fb) fb.textContent = fsEl() ? 'Avslutt fullskjerm' : 'Fullskjerm';
-    if (DIR.ro) q('#dir-sub').textContent = oppName + ' · ' + all.length + ' slag i kampen';
+    if (DIR.ro && DIR.side !== 'oss') q('#dir-sub').textContent = oppName + ' · ' + all.length + ' slag i kampen';
     // Oppsummering per spiller (følger settvalget)
     const bySet = all.filter((e) => DIR.set === 'all' || String(e.set) === String(DIR.set));
     if (DIR.fs) dirFsTegn(m, nums, sets, le);
-    q('#dir-stats').innerHTML = dirTable(bySet, nums, DIR.pres && DIR.who !== 'all' ? DIR.active : null);
-    if (window.ForsvarKamp) try { window.ForsvarKamp.oppdater({ nums, aktiv: DIR.active, farge: Object.fromEntries(nums.map((n) => [n, dirColor(n)])) }); } catch (e) { console.error('Forsvarsplan', e); }
+    q('#dir-stats').innerHTML = dirTable(bySet, nums, DIR.pres && DIR.who !== 'all' ? DIR.active : null, dirTabOpt());
+    DIR.el.classList.toggle('tegner', !!(DIR.endre && DIR.endre.tegn) || ossTegner());
+    DIR.el.classList.toggle('side-oss', DIR.side === 'oss');   // forsvarsplanen gjelder motstanderens angrep (26.11.2026)
+    if (window.ForsvarKamp) try { const fn = DIR.side === 'oss' ? [] : nums; window.ForsvarKamp.oppdater({ nums: fn, aktiv: DIR.side === 'oss' ? null : DIR.active, farge: Object.fromEntries(fn.map((n) => [n, dirColor(n)])) }); } catch (e) { console.error('Forsvarsplan', e); }
   }
   function dirDraw(els, vis, nums, lastT, pfx) {
     const isDip = (e) => e.k === 'dip';
