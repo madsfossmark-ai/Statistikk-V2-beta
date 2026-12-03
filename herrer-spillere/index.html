@@ -202,6 +202,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .code:active { transform: scale(.94); }
 .c-bad { background: var(--bad); } .c-block { background: var(--block); } .c-mid { background: var(--neutral); } .c-good { background: var(--good); }
 /* Egen blokk (blokkpoeng): grønn B, skilt fra angrepskodene med avstand og ring */
+.c-touch { background: #1F6F78; }   /* blokktouch (04.12.2026): vår blokk i ballen, ballen spilt videre */
 .c-blkp { background: var(--good); box-shadow: inset 0 0 0 3px rgba(255,255,255,.4); margin-left: 6px; }
 .code.flash { box-shadow: 0 0 0 4px var(--accent); }
 .code-legend { font-size: 12px; color: var(--muted); }
@@ -732,6 +733,18 @@ html.is-fs .app { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: to
 .oa-bane { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; }
 .oa-bane svg { height: 100%; width: 100%; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 12px; }
 .oa-ov .textbtn { font-size: 16px; padding: 10px 6px; }
+.bv { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; max-width: 640px; width: 100%; margin: 0 auto; }
+.bv h2 { margin: 0; font: 700 30px var(--font-display); }
+.bv p { margin: 0; color: var(--muted); font-size: 15px; }
+.bv-valg { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bv-sp { min-height: 72px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: var(--fg); font: 700 24px var(--font-display); display: flex; align-items: center; justify-content: center; gap: 10px; }
+.bv-sp .nr { min-width: 36px; height: 36px; border-radius: 8px; background: var(--accent-bar); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; }
+.bv-sp[aria-pressed="true"] { background: #1F6F78; border-color: #1F6F78; color: #FFFFFF; }
+.bv-knapper { display: flex; justify-content: space-between; gap: 10px; }
+.bv-knapper button { min-height: 52px; min-width: 130px; font-size: 18px; border-radius: 12px; }
+.bv-tid { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bv-tid i { display: block; height: 100%; width: 100%; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .bv-tid i { transition: none !important; } }
 /* Boksene i to kolonner (07.11.2026): rekkefølgen kan tilpasses per enhet */
 .live-grid.kolonner .kol { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .live-grid.kolonner > .col.stats { grid-column: 1 / -1; grid-row: auto; }
@@ -1484,7 +1497,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 
   // Hendelse fra appen → rad. Egne spillere slås opp fra legacy-id til uuid.
   function eventTilRad(ev, k) {
-    const type = ev.type, egen = type === 'rec' || type === 'att' || type === 'srv' || type === 'blk' || type === 'adir';   // blk = egen blokk (blokkpoeng), adir = vårt lags slagretning
+    const type = ev.type, egen = type === 'rec' || type === 'att' || type === 'srv' || type === 'blk' || type === 'btc' || type === 'adir';   // blk = egen blokk (blokkpoeng), btc = blokktouch, adir = vårt lags slagretning
     const rad = { id: k.id, match_id: k.matchId, context_id: k.ctxId, device_id: k.device, seq: k.seq, set_no: +ev.set || +k.set || 1,
       recorded_at: new Date(ev.t || Date.now()).toISOString(), recorded_by: k.userId, type, code: ev.c == null ? '' : String(ev.c),
       squad_player_id: egen ? (k.spillerUuid(ev.p) || null) : null, opp_jersey: egen ? null : String(ev.p == null ? '?' : ev.p),
@@ -4626,19 +4639,19 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     return h;
   }
 
-  async function logEvent(type, who, code, extra) {
+  async function logEvent(type, who, code, extra, valg) {   // valg.poeng === false: ikke autopoeng (blokkere nr. 2 og 3 i samme ballveksling)
     const m = cur(); if (!m || !S.db) return;
     const set = (m.current && m.current.set) || 1;
     const key = deviceId + '-s' + set;
     const own = (S.logs[key] || []).slice();
     const ev = Object.assign({ t: Date.now(), set, type, p: who, c: code }, extra || {});
-    const nm = type === 'opp' || type === 'dir' ? ((oppP(m, who) || {}).name || '') : (((type === 'rec' || type === 'att' || type === 'srv' || type === 'blk') && player(who)) || {}).name;
+    const nm = type === 'opp' || type === 'dir' ? ((oppP(m, who) || {}).name || '') : (((type === 'rec' || type === 'att' || type === 'srv' || type === 'blk' || type === 'btc') && player(who)) || {}).name;
     if (nm && !String(nm).startsWith('#')) ev.n = nm;
     own.push(ev);
     S.logs[key] = own;
     const lagre = S.db.doc(PFX + 'matches/' + m.id + '/log/' + key).set({ device: deviceId, set, events: own });
     S.loggSkriv = lagre.catch(() => {});
-    poengFraReg(m, ev);
+    if (!valg || valg.poeng !== false) poengFraReg(m, ev);
     render();
     try { await lagre; }
     catch (e) { S.error = 'Registreringen ble ikke lagret (' + e.code + ').'; render(); }
@@ -4659,17 +4672,18 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 
   // ---------- Statistikk ----------
   function computeStats(events) {
-    const rec = {}, att = {}, srv = {}, opp = {}, blk = {};
+    const rec = {}, att = {}, srv = {}, opp = {}, blk = {}, btc = {};
     const bump = (o, k) => (o[k] ||= { n: 0, s: 0, c0: 0, c1: 0, c2: 0, B: 0, F: 0, I: 0, E: 0 });
     events.forEach((e) => {
       if (e.type === 'blk') blk[e.p] = (blk[e.p] || 0) + 1;   // egen blokk (blokkpoeng); egen type, påvirker ikke 0–2-snittene
+      if (e.type === 'btc') btc[e.p] = (btc[e.p] || 0) + 1;   // blokktouch (04.12.2026): i ballen på blokken, ballen spilt videre
       if (e.type === 'rec') { const r = bump(rec, e.p); r.n++; r['c' + e.c]++; r.s += Number(e.c); }
       if (e.type === 'opp') { const r = bump(opp, e.p); r.n++; r['c' + e.c]++; r.s += Number(e.c); }
       if (e.type === 'att') { const r = bump(att, e.p); r.n++; if (e.c === 'B') r.B++; else r['c' + e.c]++; }
       if (e.type === 'srv') { const r = bump(srv, e.p); r.n++; r[e.c]++; }
     });
     const sum = (o) => Object.values(o).reduce((a, r) => { Object.keys(r).forEach((k) => a[k] = (a[k] || 0) + r[k]); return a; }, { n: 0, s: 0, c0: 0, c1: 0, c2: 0, B: 0, F: 0, I: 0, E: 0 });
-    return { rec, att, srv, opp, blk, tBlk: Object.values(blk).reduce((a, n) => a + n, 0), tRec: sum(rec), tAtt: sum(att), tSrv: sum(srv), tOpp: sum(opp) };
+    return { rec, att, srv, opp, blk, btc, tBlk: Object.values(blk).reduce((a, n) => a + n, 0), tBtc: Object.values(btc).reduce((a, n) => a + n, 0), tRec: sum(rec), tAtt: sum(att), tSrv: sum(srv), tOpp: sum(opp) };
   }
 
   // ---------- Visninger ----------
@@ -4976,7 +4990,8 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   }
   // Motstanderens angrep (hurtig slagretning, variant A, 07.11.2026): 0/B/1/2 per angriper, så strek på banen.
   // Lagres som vanlig slagretning (type 'dir'): 2 = K kill, 1 = D i spill/forsvart, 0 = F feil, B = B vi blokket.
-  const OATT = [['B', 'c-block', 'B', 'Vi blokk'], ['F', 'c-bad', '0', 'Feil'], ['D', 'c-mid', '1', 'I spill'], ['K', 'c-good', '2', 'Kill']];
+  // Blokktouch (04.12.2026): T = vår blokk var i ballen, ballen ble spilt videre (som 1 i spill, men skilt ut).
+  const OATT = [['B', 'c-block', 'B', 'Vi blokk'], ['T', 'c-touch', 'T', 'Touch'], ['F', 'c-bad', '0', 'Feil'], ['D', 'c-mid', '1', 'I spill'], ['K', 'c-good', '2', 'Kill']];
   function oppAngrepPanel(m, oppName) {
     const valgt = (m.oppAttackers || []).map(String), inne = new Set(valgt);
     const alle = [...new Set(oppRoster(m).map((x) => String(x.nr)).concat(valgt, (m.oppNumbers || []).map(String), (m.dirNumbers || []).map(String), allEvents().filter((e) => e.type === 'opp' || e.type === 'dir').map((e) => String(e.p))))]
@@ -4990,7 +5005,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     h += valgt.length ? valgt.map((n) => '<div class="row"><div class="who"><span class="nr opp">' + esc(n) + '</span>' + ((oppP(m, n) || {}).name ? '<span class="nm">' + esc(oppP(m, n).name.split(' ')[0]) + oppLib(m, n) + '</span>' : '') + '<span class="mini" data-mini="oatt|' + esc(n) + '"></span></div><div class="codes">'
       + OATT.map(([c, cls, big, small]) => '<button class="code ' + cls + '" data-a="oalog" data-nr="' + esc(n) + '" data-c="' + c + '" aria-label="#' + esc(n) + ' ' + esc(small) + '">' + big + '<small>' + esc(small) + '</small></button>').join('') + '</div></div>').join('')
       : '<div class="empty">Velg angriperne deres.</div>';
-    return h + '<div class="code-legend">Trykk resultat, så dra streken fra treffpunkt til landing. En krøll (løkke) blir dip. B vi blokket · 0 feil · 1 i spill · 2 kill</div>'
+    return h + '<div class="code-legend">Trykk resultat, så dra streken fra treffpunkt til landing. En krøll (løkke) blir dip. B vi blokket · T blokktouch · 0 feil · 1 i spill · 2 kill. Etter B og T velger du hvem som blokket.</div>'
       + '<form class="addopp" id="oattform"><label for="oatt-nr" class="label" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Draktnummer</label><input id="oatt-nr" type="text" inputmode="numeric" placeholder="Nr" maxlength="3"><button type="submit">+ Nummer</button></form></section>';
   }
   // Rekkefølgen i Angrep (07.11.2026): K1, K2, diagonal, M1, M2, opplegger. Rollen fra oppstillingen, ellers posisjonen i troppen.
@@ -5262,6 +5277,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   function evLabel(e, oppName) {
     if (e.type === 'dir') return oppName + ' ' + oppLabel(cur(), e.p) + ' · slag ' + dirKind(e) + (e.c ? ' ' + (DRES[e.c] || '').toLowerCase() : '');
     if (e.type === 'blk') return pkort(e.p) + ' · blokkpoeng';
+    if (e.type === 'btc') return pkort(e.p) + ' · blokktouch';
     const lbl = { rec: 'mottak', att: 'angrep', srv: 'serve', opp: 'mottak' }[e.type];
     const code = e.type === 'srv' ? ({ F: 'feil', I: 'i spill', E: 'ess' }[e.c]) : e.type === 'att' && e.c === 'B' ? 'blokkert' : e.c;
     const who = e.type === 'opp' ? oppName + ' ' + oppLabel(cur(), e.p) : pkort(e.p);
@@ -5731,7 +5747,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const settAlle = [...new Set(alle.map((e) => e.set))].sort((a, b) => a - b);
     const valg = S.rapSett !== 'all' && settAlle.includes(Number(S.rapSett)) ? Number(S.rapSett) : 'all';
     const sett = valg === 'all' ? settAlle : [valg], evs = alle.filter((e) => sett.includes(e.set));
-    const T = (t) => evs.filter((e) => e.type === t), rec = T('rec'), att = T('att'), srv = T('srv'), blk = T('blk'), opp = T('opp');
+    const T = (t) => evs.filter((e) => e.type === t), rec = T('rec'), att = T('att'), srv = T('srv'), blk = T('blk'), btc = T('btc'), opp = T('opp');
     const visMot = S.rapMot !== false && opp.length > 0;
     const oppName = oppTeam(m), our = usName(m);
     const verdi = (e) => (e.c === 'B' ? 0 : Number(e.c) || 0);
@@ -5769,7 +5785,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       + '<div><div class="rp-res">' + (m.setsHome || 0) + '–' + (m.setsAway || 0) + '</div><div class="rp-settres">' + (m.setScores || []).map((x, i) => '<span class="' + ((hjemme ? x[0] > x[1] : x[1] > x[0]) ? 'v' : '') + '">' + x[0] + '–' + x[1] + '</span>').join('') + '</div></div></div>'
       + '<div class="rp-kpi"><div><b>' + tall(snitt(rec)) + '</b><span>Mottak snitt (0–2) · ' + rec.length + '</span></div><div><b>' + pct(rec.filter((e) => e.c === '2').length, rec.length) + '</b><span>Perfekt mottak</span></div>'
       + '<div><b>' + tall(snitt(att)) + '</b><span>Angrep snitt (0–2) · ' + att.length + '</span></div><div><b>' + pct(kill, att.length) + '</b><span>Uttelling · ' + kill + ' poeng</span></div>'
-      + '<div><b>' + ess + ' / ' + sf + '</b><span>Ess / servefeil · ' + srv.length + ' server</span></div><div><b>' + blk.length + '</b><span>Blokkpoeng</span></div></div>'
+      + '<div><b>' + ess + ' / ' + sf + '</b><span>Ess / servefeil · ' + srv.length + ' server</span></div><div><b>' + blk.length + '</b><span>Blokkpoeng</span></div>' + (btc.length ? '<div><b>' + btc.length + '</b><span>Blokktouch</span></div>' : '') + '</div>'
       + '<div class="rp-forkl"><span><span class="rp-k c0">0</span>feil</span><span><span class="rp-k cB">B</span>blokkert angrep</span><span><span class="rp-k c1">1</span>i spill / spillbart</span><span><span class="rp-k c2">2</span>perfekt / poeng</span>'
       + '<span><span class="rp-k cF">F</span><span class="rp-k cI">I</span><span class="rp-k cE">E</span>serve feil · i spill · ess</span><span><span class="rp-k cP">B</span>blokkpoeng</span></div>';
     if (rec.length) a += seksjon('Mottak', '', rec, ids(rec), navn, ['Ant.', 'Snitt', 'Perf.', 'Feil'], mottak, [140, 40, 72, 52, 40], null, 'rec');
@@ -6372,7 +6388,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     if (p.liga) return null;
     if (p.ours) {
       const id = String(p.id), nr = String(p.nr || ''), rader = plRader();
-      const k = rader.filter((m) => (SEASON.logs[m.id] || []).some((e) => String(e.p) === id && ['rec', 'att', 'srv', 'blk'].includes(e.type))
+      const k = rader.filter((m) => (SEASON.logs[m.id] || []).some((e) => String(e.p) === id && ['rec', 'att', 'srv', 'blk', 'btc'].includes(e.type))
         || (() => { const t = m.nvbf && (m.nvbf.teams || []).find((x) => erVaartLag(m, x.name)); const q = t && nr && (t.players || []).find((x) => String(x.nr) === nr); return !!(q && plSpilte(q)); })()).length;
       return { k, n: rader.length };
     }
@@ -6549,9 +6565,9 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   // ---------- Slagretning (motstanderens angrep) ----------
   // Lagres som vanlige registreringer med type 'dir' i samme logg: x1,y1 treffpunkt, x2,y2 landing, k = 'line' | 'dip', c = K/F/B/D
   const DCOL = ['#2F6FE0', '#2FAE52', '#D9473E', '#E8891C', '#8B4FD6', '#18A3B2', '#D64F9A', '#5C6270'];
-  const DRES = { K: 'Kill', F: 'Feil', B: 'Blokk', D: 'Forsvart' };
+  const DRES = { K: 'Kill', F: 'Feil', B: 'Blokk', T: 'Blokktouch', D: 'Forsvart' };
   // Filter på utfall i Slagretning (17.11.2026): samme rekkefølge og navn som knappene i registreringen
-  const DUTF = [['all', 'Alle utfall'], ['K', 'Kill'], ['B', 'Blokk'], ['F', 'Feil'], ['D', 'I spill']];
+  const DUTF = [['all', 'Alle utfall'], ['K', 'Kill'], ['B', 'Blokk'], ['T', 'Touch'], ['F', 'Feil'], ['D', 'I spill']];
   const dirUtfOk = (e) => DIR.utf === 'all' || e.c === DIR.utf;
   // ---------- Oppstilling (issue #20) ----------
   // Velgeren åpnes automatisk én gang per ubekreftet sett (start av sett 1 og hvert nye sett), ikke for et bekreftet sett.
@@ -6819,13 +6835,56 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 
   // ---------- Hurtig slagretning (variant A, 07.11.2026) ----------
   // Etter 0/B/1/2 fyller banen skjermen. Dra fra treffpunkt (motstanderens side) til landing. Slipper du, lagres slaget og banen lukkes.
+  // ---------- Hvem blokket (variant C, 04.12.2026) ----------
+  // Etter B (vi blokk) og T (blokktouch) på motstanderens angrep: velg våre blokkere. Valgfritt; lukkes av seg selv etter noen sekunder.
+  // B: én spiller får blokkpoenget (blk P, telt én gang mot dir B i poengtellingen). T: alle som var i ballen får blokktouch (btc T).
+  // Kandidater: forrekka (plass 4, 3, 2) med bekreftet oppstilling, ellers de på banen uten libero.
+  const BV_TID = 6000;
+  function sisteEgen() { let x = null; Object.entries(S.logs).forEach(([k, evs]) => { if (k.startsWith(deviceId + '-') && evs.length && (!x || evs[evs.length - 1].t > x.t)) x = evs[evs.length - 1]; }); return x; }
+  function blokkKandidater(m) {
+    const O = window.Oppstilling, set = (m.current && m.current.set) || 1;
+    const o = O && opsBekreftet(m) ? effektivOppstilling(m, O.aktuelt(O.settFor(m, set))) : null;
+    if (o && o.positions) { const f = O.FORAN.map((p) => player(o.positions[p])).filter((p) => p && !p.archived); if (f.length) return f; }
+    return (m.onCourt || []).map(player).filter((p) => p && !p.archived && !/^libero/i.test(p.pos || ''));
+  }
+  function blokkVelger(el, nr, kode, dirT, kand, lukk) {
+    const en = kode === 'B', valgt = new Set();
+    let tid = null, ferdig = false;
+    const lagre = () => {
+      if (ferdig) return; ferdig = true; clearTimeout(tid);
+      if (!el.isConnected) return;   // lukket med Esc: bare slaget lagres
+      const ids = kand.map((p) => p.id).filter((id) => valgt.has(id));
+      lukk();
+      ids.forEach((id, i) => { if (en) logEvent('blk', id, 'P', { t: dirT + 1 + i }, { poeng: false }); /* poenget er alt gitt av B på angrepet */ else logEvent('btc', id, 'T', { t: dirT + 1 + i }, { poeng: false }); });
+    };
+    const start = () => { clearTimeout(tid); tid = setTimeout(lagre, BV_TID); const b = el.querySelector('.bv-tid i'); if (b) { b.style.transition = 'none'; b.style.width = '100%'; void b.offsetWidth; b.style.transition = 'width ' + BV_TID + 'ms linear'; b.style.width = '0%'; } };
+    el.setAttribute('aria-label', en ? 'Hvem fikk blokkpoenget?' : 'Hvem var i blokken?');
+    el.innerHTML = '<div class="oa-topp"><div><b>#' + esc(nr) + ' · ' + (en ? 'B · Vi blokk' : 'T · Blokktouch') + '</b></div><span>Slaget er lagret</span></div>'
+      + '<div class="bv"><h2>' + (en ? 'Hvem fikk blokkpoenget?' : 'Hvem var i blokken?') + '</h2><p>' + (en ? 'Velg én.' : 'Velg alle som var i ballen.') + ' Hopper du over, lagres bare slaget.</p>'
+      + '<div class="bv-valg" role="group">' + kand.map((p) => '<button type="button" class="bv-sp" data-bv="' + esc(p.id) + '" aria-pressed="false"><span class="nr">' + esc(p.nr || '–') + '</span>' + esc(String(p.name || '').split(' ')[0]) + '</button>').join('') + '</div>'
+      + '<div class="bv-tid" aria-hidden="true"><i></i></div>'
+      + '<div class="bv-knapper"><button class="barbtn" type="button" data-bv-a="hopp">Hopp over</button>' + (en ? '' : '<button class="primary" type="button" data-bv-a="ok">Lagre</button>') + '</div></div>';
+    el.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-bv]'), a = ev.target.closest('[data-bv-a]');
+      if (b) {
+        const id = b.dataset.bv;
+        if (en) { valgt.clear(); valgt.add(id); lagre(); return; }
+        if (valgt.has(id)) valgt.delete(id); else valgt.add(id);
+        b.setAttribute('aria-pressed', String(valgt.has(id))); start(); return;
+      }
+      if (a && a.dataset.bvA === 'hopp') { valgt.clear(); lagre(); return; }
+      if (a && a.dataset.bvA === 'ok') lagre();
+    });
+    start();
+    const f = el.querySelector('.bv-sp'); if (f) try { f.focus(); } catch (e) {}
+  }
   function oaOpen(nr, kode) {
     if (document.querySelector('.oa-ov')) return;
     const m = cur(); if (!m) return;
     const fokus = document.activeElement, el = document.createElement('div');
     el.className = 'oa-ov'; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Slagretning for #' + nr);
     const nm = (oppP(m, nr) || {}).name;
-    const tekst = { K: '2 · Kill', D: '1 · I spill', F: '0 · Feil', B: 'B · Vi blokk' }[kode];
+    const tekst = { K: '2 · Kill', D: '1 · I spill', F: '0 · Feil', B: 'B · Vi blokk', T: 'T · Blokktouch' }[kode];
     el.innerHTML = '<div class="oa-topp"><div><b>#' + esc(nr) + (nm ? ' ' + esc(nm.split(' ')[0]) : '') + ' · ' + esc(tekst) + '</b></div><span>Strek = slag · krøll = dip</span></div>'
       + '<div class="oa-bane">' + COURT_SVG.replace(/id="dir-/g, 'id="oa-').replace('aria-label="Bane. Dra fra treffpunkt til landing. En krusedull blir dip."', 'aria-label="Bane. Dra fra treffpunkt på motstanderens side til landing. En krøll blir dip."') + '</div>'
       + '<div class="oa-bunn"><span>Slipp for å lagre</span><button class="textbtn" data-oa="avbryt">Avbryt</button></div>';
@@ -6834,7 +6893,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     live.setAttribute('stroke', dirColor(nr));
     // Bane C som i Slagretning: motstanderens side forbi 3-meterlinjen (minst 4 m), så treffpunktet kan settes der de slår fra
     const bfs = window.BaneFS ? BaneFS.monter(svg, { lag: OUR, logo: (S.logos || {})[OUR] }) : null;
-    const tilpass = () => { if (!bfs) return; const b = el.querySelector('.oa-bane').getBoundingClientRect(); bfs.tilpass(BaneFS.oppsett(b.width, b.height + BaneFS.oppsett(1, 1, false).linjeH, false).D); };
+    const tilpass = () => { const bn = el.querySelector('.oa-bane'); if (!bfs || !bn) return; const b = bn.getBoundingClientRect(); bfs.tilpass(BaneFS.oppsett(b.width, b.height + BaneFS.oppsett(1, 1, false).linjeH, false).D); };
     tilpass(); window.addEventListener('resize', tilpass);
     let pts = null;
     const lukk = () => { document.removeEventListener('keydown', tast); window.removeEventListener('resize', tilpass); el.remove(); if (fokus && fokus.isConnected) try { fokus.focus(); } catch (e) {} };
@@ -6849,7 +6908,11 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       const c = dirClassify(p);
       const liste = (m.dirNumbers || []).map(String);
       if (!liste.includes(String(nr))) { liste.push(String(nr)); liste.sort((x, y) => Number(x) - Number(y)); m.dirNumbers = liste; saveMatch(m.id, { dirNumbers: liste }); }
-      lukk(); logEvent('dir', String(nr), kode, c);
+      const dirT = Date.now(), fr = sisteEgen(), alleredeBlk = kode === 'B' && fr && fr.type === 'blk' && dirT - fr.t < 60000;   // grønn B er alt ført for denne blokken
+      const kand = (kode === 'T' || (kode === 'B' && !alleredeBlk)) ? blokkKandidater(m) : [];
+      if (!kand.length) { lukk(); logEvent('dir', String(nr), kode, Object.assign({ t: dirT }, c)); return; }
+      logEvent('dir', String(nr), kode, Object.assign({ t: dirT }, c));
+      blokkVelger(el, nr, kode, dirT, kand, lukk);
     });
     svg.addEventListener('pointercancel', () => { pts = null; live.setAttribute('d', ''); });
     el.addEventListener('click', (ev) => { if (ev.target.closest('[data-oa="avbryt"]')) lukk(); });
@@ -7016,7 +7079,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       + '<button class="barbtn" type="button" data-d="endre" data-v="lukk">Lukk</button></div>'
       + (lenket ? '<div class="ark-meta">Utfallet følger angrepet i føringen. Rett det der om det er feil.</div>'
       : '<div class="ark-meta">Endre utfall (stillingen endres ikke)</div><div class="ark-utfall" role="group" aria-label="Utfall">'
-      + ['K', 'D', 'F', 'B'].map((k) => '<button type="button" data-d="endre" data-v="utfall" data-k="' + k + '" aria-pressed="' + (e.c === k) + '">' + ({ K: 'Kill', D: 'I spill', F: 'Feil', B: DIR.side === 'oss' ? 'Blokkert' : 'Blokk' })[k] + '</button>').join('') + '</div>');
+      + (DIR.side === 'oss' ? ['K', 'D', 'F', 'B'] : ['K', 'D', 'F', 'B', 'T']).map((k) => '<button type="button" data-d="endre" data-v="utfall" data-k="' + k + '" aria-pressed="' + (e.c === k) + '">' + ({ K: 'Kill', D: 'I spill', F: 'Feil', B: DIR.side === 'oss' ? 'Blokkert' : 'Blokk', T: 'Touch' })[k] + '</button>').join('') + '</div>');
   }
   function dirEndreKlikk(b) {
     const E = DIR.endre; if (!E) return;
@@ -7273,7 +7336,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     return 'Slagretning ' + esc(shortName(DIR.side === 'oss' ? usName(m) : oppName)) + ' · ' + esc(label) + '<small>' + esc(shortName(m.home)) + ' – ' + esc(shortName(m.away)) + (m.date ? ' · ' + esc(String(m.date).slice(0, 10)) : '') + ' · ' + bits.join(' · ') + '</small>';
   }
   // Snitt 0–2 for motstanderens angrep, som vårt: kill 2, i spill 1, feil og blokkert 0
-  const dirSnitt = (L) => L.length ? (2 * L.filter((e) => e.c === 'K').length + L.filter((e) => e.c === 'D').length) / L.length : null;
+  const dirSnitt = (L) => L.length ? (2 * L.filter((e) => e.c === 'K').length + L.filter((e) => e.c === 'D' || e.c === 'T').length) / L.length : null;
   const dirTabOpt = () => DIR.side === 'oss' ? { navn: (n) => spNavn(n, (vaarAvNr(n) || {}).name || '') } : undefined;
   function dirTable(evs, nums, only, opt) {
     opt = opt || {};
@@ -7391,7 +7454,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
           g.appendChild(cg);
         }
         g.appendChild(svgEl('circle', { cx: e.x1, cy: e.y1, r: 9, fill: col, stroke: '#FFFFFF', 'stroke-width': 3 }));
-        if (e.c === 'K' || e.c === 'B') { const t = svgEl('text', { x: e.x2 + 18, y: e.y2 - 14, 'font-family': 'Barlow Condensed, Arial Narrow, sans-serif', 'font-size': 30, 'font-weight': 700, fill: e.c === 'K' ? '#0F5A2F' : '#7A1A14' }); t.textContent = e.c; g.appendChild(t); }
+        if (e.c === 'K' || e.c === 'B' || e.c === 'T') { const t = svgEl('text', { x: e.x2 + 18, y: e.y2 - 14, 'font-family': 'Barlow Condensed, Arial Narrow, sans-serif', 'font-size': 30, 'font-weight': 700, fill: ({ K: '#0F5A2F', B: '#7A1A14', T: '#1F6F78' })[e.c] }); t.textContent = e.c; g.appendChild(t); }
         layer.appendChild(g);
       });
     }
@@ -7757,7 +7820,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
     const rows = [['sett', 'type', 'spiller', 'nr', 'kode', 'tid']];
     allEvents().forEach((e) => {
       const p = (e.type === 'opp' || e.type === 'dir') ? null : player(e.p);
-      rows.push([e.set,{ rec: 'Mottak', att: 'Angrep', srv: 'Serve', blk: 'Blokkpoeng', opp: oppName + ' mottak', dir: oppName + ' slagretning' }[e.type], p ? p.name : ((e.type === 'opp' || e.type === 'dir') ? oppName : ''), p ? (p.nr || '') : e.p, e.type === 'dir' ? dirKind(e) + ' sone ' + (dirZone(e) || '–') + (e.c ? ' ' + DRES[e.c] : '') : e.c, new Date(e.t).toLocaleTimeString('nb-NO')]);
+      rows.push([e.set,{ rec: 'Mottak', att: 'Angrep', srv: 'Serve', blk: 'Blokkpoeng', btc: 'Blokktouch', opp: oppName + ' mottak', dir: oppName + ' slagretning' }[e.type], p ? p.name : ((e.type === 'opp' || e.type === 'dir') ? oppName : ''), p ? (p.nr || '') : e.p, e.type === 'dir' ? dirKind(e) + ' sone ' + (dirZone(e) || '–') + (e.c ? ' ' + DRES[e.c] : '') : e.c, new Date(e.t).toLocaleTimeString('nb-NO')]);
     });
     const csv = rows.map((r) => r.map((x) => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     try { await S.dl.save({ filename: ('kamp-' + m.home + '-' + m.away).replace(/[^\wæøåÆØÅ-]+/g, '-') + '.csv', data: '﻿' + csv }); }

@@ -263,7 +263,7 @@ tr.klikk { cursor: pointer; } tr.klikk:hover td { background: var(--sunk); } tr.
       <span class="felt"><label class="etikett" for="kamp">Kamp</label><select id="kamp"><option value="">Alle kamper</option></select></span>
       <span class="felt"><label class="etikett" for="sett">Sett</label><select id="sett"><option value="">Alle</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></span>
       <span class="felt"><label class="etikett" for="type">Type</label><select id="type"><option value="alle">Slag og dip</option><option value="slag">Bare slag</option><option value="diagonal">Diagonal</option><option value="linje">Linje</option><option value="dip">Dip</option></select></span>
-      <span class="felt"><label class="etikett" for="utfall">Utfall</label><select id="utfall"><option value="alle">Alle</option><option value="K">Kill</option><option value="F">Feil</option><option value="B">Blokk</option><option value="D">Forsvart</option><option value="ingen">Uten utfall</option></select></span>
+      <span class="felt"><label class="etikett" for="utfall">Utfall</label><select id="utfall"><option value="alle">Alle</option><option value="K">Kill</option><option value="F">Feil</option><option value="B">Blokk</option><option value="T">Blokktouch</option><option value="D">Forsvart</option><option value="ingen">Uten utfall</option></select></span>
     </div>
     <div class="rad" role="toolbar" aria-label="Visning">
       <span class="etikett">Vis</span>
@@ -836,7 +836,7 @@ tr.klikk { cursor: pointer; } tr.klikk:hover td { background: var(--sunk); } tr.
  * Analyse av motstanderens slagretninger (ren logikk, ingen DOM). Brukes av Analyse-siden.
  *
  * Et slag (fra stats.slaghistorikk) ser slik ut:
- *   { kamp, dato, kontekst, lag, nr, pid, navn, sett, x1, y1, x2, y2, k: 'line' | 'dip', c: 'K' | 'F' | 'B' | 'D' | null }
+ *   { kamp, dato, kontekst, lag, nr, pid, navn, sett, x1, y1, x2, y2, k: 'line' | 'dip', c: 'K' | 'F' | 'B' | 'T' | 'D' | null }   // T = blokktouch (04.12.2026)
  * Koordinatene er slagretningsmodulens bane (viewBox 900×1200, nettet på y=210, vår baklinje på y=1108).
  * Klassifisering (diagonal/linje/dip og sone) er den samme som i slagretningen i appen.
  */
@@ -873,7 +873,7 @@ tr.klikk { cursor: pointer; } tr.klikk:hover td { background: var(--sunk); } tr.
       .map((e, i) => ({ nokkel: e.nokkel, pid: e.pid, navn: e.navn, nr: [...e.nr].sort((a, b) => (+a || 99) - (+b || 99)), kamper: e.kamper.size, antall: e.antall, farge: FARGER[i % FARGER.length] }));
   }
 
-  // Filter: { spiller: nøkkel|null, kamp: id|null, sett: n|null, type: 'alle'|'slag'|'dip'|'diagonal'|'linje', utfall: 'alle'|'K'|'F'|'B'|'D'|'ingen' }
+  // Filter: { spiller: nøkkel|null, kamp: id|null, sett: n|null, type: 'alle'|'slag'|'dip'|'diagonal'|'linje', utfall: 'alle'|'K'|'F'|'B'|'T'|'D'|'ingen' }
   function filtrer(slag, f) {
     f = f || {};
     return slag.filter((s) => (!f.spiller || spillerNokkel(s) === f.spiller)
@@ -885,7 +885,7 @@ tr.klikk { cursor: pointer; } tr.klikk:hover td { background: var(--sunk); } tr.
 
   const pst = (a, b) => (b ? Math.round((100 * a) / b) : null);
   function oppsummer(slag) {
-    const type = { diagonal: 0, linje: 0, dip: 0 }, utfall = { K: 0, F: 0, B: 0, D: 0, ukjent: 0 }, soner = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    const type = { diagonal: 0, linje: 0, dip: 0 }, utfall = { K: 0, F: 0, B: 0, T: 0, D: 0, ukjent: 0 }, soner = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
     let ute = 0;
     slag.forEach((s) => {
       type[slagType(s)]++;
@@ -3848,7 +3848,7 @@ window.V3Moduler = (function (root) {
         if (!dip) p['marker-end'] = 'url(#an-' + brukt.indexOf(c) + ')';
         g.appendChild(svgEl('path', p));
         if (dip) g.appendChild(svgEl('circle', { cx: s.x2, cy: s.y2, r: 9, fill: '#FFFFFF', stroke: c, 'stroke-width': 4 }));
-        if (s.c === 'K' || s.c === 'B') { const t = svgEl('text', { x: s.x2 + 14, y: s.y2 - 10, 'font-family': 'Barlow Condensed, Arial Narrow, sans-serif', 'font-size': 26, 'font-weight': 700, fill: s.c === 'K' ? '#0F5A2F' : '#7A1A14' }); t.textContent = s.c; g.appendChild(t); }
+        if (s.c === 'K' || s.c === 'B' || s.c === 'T') { const t = svgEl('text', { x: s.x2 + 14, y: s.y2 - 10, 'font-family': 'Barlow Condensed, Arial Narrow, sans-serif', 'font-size': 26, 'font-weight': 700, fill: ({ K: '#0F5A2F', B: '#7A1A14', T: '#1F6F78' })[s.c] }); t.textContent = s.c; g.appendChild(t); }
         layer.appendChild(g);
       });
     }
@@ -3865,7 +3865,7 @@ window.V3Moduler = (function (root) {
       + fl(sum.andel.linje == null ? '–' : sum.andel.linje + ' %', 'linje')
       + fl(sum.andel.dip == null ? '–' : sum.andel.dip + ' %', 'dip')
       + fl(sum.killPst == null ? '–' : sum.killPst + ' %', 'kill (av ' + sum.medUtfall + ' med utfall)');
-    $('oppsummering').textContent = sum.antall ? (navn + ': ' + (fav ? 'oftest i sone ' + fav.sone + ' (' + fav.andel + ' %). ' : '') + sum.utfall.K + ' kill, ' + sum.utfall.F + ' feil, ' + sum.utfall.B + ' blokk, ' + sum.utfall.D + ' forsvart.') : '';
+    $('oppsummering').textContent = sum.antall ? (navn + ': ' + (fav ? 'oftest i sone ' + fav.sone + ' (' + fav.andel + ' %). ' : '') + sum.utfall.K + ' kill, ' + sum.utfall.F + ' feil, ' + sum.utfall.B + ' blokk, ' + (sum.utfall.T ? sum.utfall.T + ' blokktouch, ' : '') + sum.utfall.D + ' forsvart.') : '';
     const tom = $('tom');
     tom.hidden = !!sum.antall;
     tom.textContent = alle.length ? 'Ingen slag i dette utvalget. Endre filtrene.' : 'Ingen slagretninger registrert mot ' + lag + ' ennå. Slagene dukker opp her når dere registrerer slagretning i kamp. Forsvarsplanen kan lages likevel.';
