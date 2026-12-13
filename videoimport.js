@@ -24,7 +24,7 @@
         typeof file.videoId === "string" &&
         Array.isArray(file.events) &&
         file.events.length &&
-        file.events.length <= 1500,
+        file.events.length <= 1000,
       "Ugyldig eller tom videofil. Bruk «Til statistikk» i videoanalysen.",
     );
     const seen = new Set(),
@@ -224,7 +224,10 @@
               );
             })
             .join("\n");
-        save.textContent = "Legg inn " + batch.length + " hendelser";
+        save.textContent =
+          "Legg inn " +
+          batch.length +
+          (batch.length === 1 ? " hendelse" : " hendelser");
         save.disabled = false;
       } catch (e) {
         preview.textContent = e.message;
@@ -245,7 +248,10 @@
         await read(client.schema("stats").from("events").insert(plan.batch));
         preview.textContent =
           plan.batch.length +
-          " hendelser lagret. Statistikken oppdateres ved neste synkronisering.";
+          (plan.batch.length === 1 ? " hendelse" : " hendelser") +
+          (demo
+            ? " lagt inn i lokal demo. Velg Kampklipp etter at du har lukket dette vinduet."
+            : " lagret. Statistikken oppdateres ved neste synkronisering.");
       } catch (e) {
         preview.textContent = e.message + " Kontroller kampen før nytt forsøk.";
         input.disabled = false;
@@ -323,7 +329,8 @@
           (!skill.value || skill.value === c.type),
       );
       list.replaceChildren();
-      status.textContent = shown.length + " hendelser";
+      status.textContent =
+        shown.length + (shown.length === 1 ? " hendelse" : " hendelser");
       for (const c of shown) {
         const b = document.createElement("button");
         b.className = "secondary";

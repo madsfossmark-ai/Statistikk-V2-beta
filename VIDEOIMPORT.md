@@ -31,3 +31,12 @@ python tests/browser.py
 ```
 
 Sett RV_EXPORT til samme absolutte filsti i nettlesertestene i begge prosjektene for å teste nøyaktig samme eksportfil. Kjør videotesten først.
+
+## Samlet demo
+
+Bygg en separat HTML-fil av de to utsjekkede grenene. Fila inneholder de valgte analysedataene, så oppbevar den privat. Den kjører helt lokalt med syntetisk spillerstall og uten en Supabase-klient. «Til statistikk» åpner importen direkte i den innebygde demoen. Bruk drakt 1–11. Last inn siden på nytt for å tømme demokampen. Husk å lagre trenerarbeidet først.
+
+```bash
+python tools/demo.py ../Volleyball-videoanalyse/viewer/index.html /tmp/Randaberg-demo.html
+python tests/demo.py /tmp/Randaberg-demo.html
+```
