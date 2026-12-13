@@ -1374,6 +1374,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../videoimport.js"></script>
 <script src="config.js" onerror="window.V2_CONFIG = window.V2_CONFIG || null"></script>
 <script>/*
  * Statistikk V2 – datalag for registreringsappen (spor B, #10).
@@ -4080,6 +4081,11 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   }
   if (demo) {
     const db = StatsV2Fake.FakeDb(cfg.demoData === 'full' ? StatsV2Fake.DEMO_FULL : StatsV2Fake.DEMO); window.__v2fake = db;
+    if (q.has('video')) {
+      db.t.matches[0].is_test = true;
+      db.t.matches[0].legacy.round = 'Test';
+      db.t.matches[0].legacy.modus = 'enkel';
+    }
     start(StatsV2Fake.FakeClient(db), { id: '00000000-0000-0000-0000-0000000000c1' }, true);
   } else if (!cfg.url || !cfg.publishableKey || !window.supabase) {
     document.addEventListener('DOMContentLoaded', () => { document.body.innerHTML = '<div style="padding:24px;font:16px system-ui">Mangler <code>config.js</code> med Supabase-adresse og publishable key (se v2/config.example.js). Åpne med <code>?demo=1</code> for å prøve med testdata.</div>'; });
@@ -4941,6 +4947,7 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
           + '<button class="barbtn win" type="submit">Lagre og start sett ' + (c.set + 1) + '</button><button class="barbtn" type="button" data-a="setcancel">Avbryt</button></form>'
         : '<button class="barbtn primary-bar" data-a="endset">Avslutt sett ' + c.set + '</button>'
           + ((m.setScores || []).length ? '<button class="barbtn" data-a="setback">Tilbake til sett ' + (c.set - 1) + '</button>' : '')
+          + (window.Videoimport && isTest(m) && !S.dash && !window.PUBLIC ? '<button class="barbtn" data-a="videoimport">Videoimport</button><button class="barbtn" data-a="videoplay">Kampklipp</button>' : '')
           + (window.Hurtignotat && m.status !== 'ferdig' ? window.Hurtignotat.knapp(ctxSlug()) : '')
           + (opsOk() && m.status !== 'ferdig' ? '<button class="barbtn" data-a="bytte">Bytte</button>' : '')
           + (opsOk() ? '<button class="barbtn" data-a="lineup">' + esc(opsKnapp(m)) + '</button>' : '') + '<button class="barbtn" data-a="dir">Slagretning</button><button class="barbtn' + (S.tilpass ? ' aktiv-tilpass' : '') + '" data-a="tilpass">Tilpass</button><button class="barbtn" data-a="squad">Tropp</button>' + fsBtn('barbtn')
@@ -7641,6 +7648,8 @@ table.rp-ka { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
       if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Bekreft'; return; }
       if (p) saveRoster(S.roster.map((x) => x.id === p.id ? { ...x, archived: true } : x));
     }
+    else if (a === 'videoplay' && m && isTest(m)) window.Videoimport.replay(allEvents());
+    else if (a === 'videoimport' && m && isTest(m)) window.Videoimport.open(() => ({ slug: ctxSlug(), id: cur()?.id }));
     else if (a === 'export' && m) exportCsv(m);
     else if (a === 'sheet') { S.sheetBack = S.view; S.view = 'sheet'; render(); toTop(); }
     else if (a === 'rapport' && m) { S.rapSett = S.detSett || 'all'; S.view = 'rapport'; render(); toTop(); }
